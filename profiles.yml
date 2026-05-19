@@ -1,0 +1,11 @@
+my_project:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "C:/Users/hoangcode/OneDrive/PROJECT_INDIVIDUAL/claude-skills/dbt-duckdb/data/dev.duckdb"
+      threads: 4
+    prod:
+      type: duckdb
+      path: "C:/Users/hoangcode/OneDrive/PROJECT_INDIVIDUAL/claude-skills/dbt-duckdb/data/prod.duckdb"
+      threads: 8

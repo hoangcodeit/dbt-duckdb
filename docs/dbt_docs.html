@@ -1,0 +1,3346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dbt-DuckDB Learning Guide</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
+<style>
+  :root {
+    --sidebar-w: 280px;
+    --accent: #FF694B;
+    --accent-dark: #e05535;
+    --bg: #f8f9fa;
+    --sidebar-bg: #1a1e2e;
+    --sidebar-text: #c8cde0;
+    --sidebar-active: #FF694B;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --code-bg: #f3f4f6;
+    --tip-bg: #eff6ff;
+    --tip-border: #3b82f6;
+    --warn-bg: #fffbeb;
+    --warn-border: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--text);
+    background: var(--bg);
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    overflow-y: auto;
+    z-index: 100;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid #2d3348;
+  }
+
+  .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .sidebar-logo .badge {
+    background: var(--accent);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  .sidebar-subtitle {
+    font-size: 12px;
+    color: #6b7385;
+  }
+
+  .sidebar-search {
+    padding: 12px 16px;
+    border-bottom: 1px solid #2d3348;
+  }
+
+  .sidebar-search input {
+    width: 100%;
+    background: #2d3348;
+    border: 1px solid #3d4460;
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: var(--sidebar-text);
+    font-size: 13px;
+    outline: none;
+  }
+
+  .sidebar-search input::placeholder { color: #5a607a; }
+  .sidebar-search input:focus { border-color: var(--accent); }
+
+  .sidebar-nav { padding: 12px 0; flex: 1; }
+
+  .nav-section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #4a5068;
+    padding: 12px 20px 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px;
+    cursor: pointer;
+    color: var(--sidebar-text);
+    font-size: 13.5px;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .nav-item:hover { background: #242840; color: white; }
+
+  .nav-item.active {
+    background: #1e223a;
+    color: var(--sidebar-active);
+    border-left-color: var(--sidebar-active);
+    font-weight: 600;
+  }
+
+  .nav-badge {
+    font-size: 10px;
+    background: #2d3348;
+    color: #6b7385;
+    padding: 1px 6px;
+    border-radius: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .nav-item.active .nav-badge { background: #2e1a12; color: var(--accent); }
+
+  /* ── Main Content ── */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .breadcrumb {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .breadcrumb span { color: var(--text); font-weight: 500; }
+
+  .topbar-actions { display: flex; gap: 12px; }
+
+  .btn {
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: white;
+    cursor: pointer;
+    color: var(--muted);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .content-wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 40px 80px;
+    width: 100%;
+  }
+
+  /* ── Chapter Header ── */
+  .chapter-header {
+    margin-bottom: 40px;
+    padding-bottom: 28px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .chapter-num {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .chapter-header h1 {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .chapter-header .desc {
+    font-size: 17px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── Rendered Markdown ── */
+  .markdown-body h1 {
+    font-size: 30px;
+    font-weight: 800;
+    margin: 48px 0 16px;
+    color: var(--text);
+    line-height: 1.2;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .markdown-body h1:first-child { margin-top: 0; }
+
+  .markdown-body h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 40px 0 14px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .markdown-body h2::before {
+    content: '';
+    display: inline-block;
+    width: 4px;
+    height: 20px;
+    background: var(--accent);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .markdown-body h3 {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 28px 0 10px;
+    color: var(--text);
+  }
+
+  .markdown-body h4 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 20px 0 8px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .markdown-body p { margin: 0 0 16px; }
+
+  .markdown-body ul, .markdown-body ol {
+    margin: 0 0 16px 20px;
+    padding: 0;
+  }
+
+  .markdown-body li { margin-bottom: 6px; }
+
+  .markdown-body li > ul, .markdown-body li > ol { margin-top: 6px; }
+
+  .markdown-body a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s;
+  }
+
+  .markdown-body a:hover { border-bottom-color: var(--accent); }
+
+  .markdown-body strong { font-weight: 700; color: var(--text); }
+
+  .markdown-body code {
+    font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+    font-size: 13.5px;
+    background: var(--code-bg);
+    color: #e83e8c;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .markdown-body pre {
+    background: #1e2130;
+    border-radius: 10px;
+    padding: 0;
+    margin: 16px 0 24px;
+    overflow: hidden;
+    border: 1px solid #2d3348;
+    position: relative;
+  }
+
+  .markdown-body pre code {
+    display: block;
+    padding: 20px 22px;
+    background: none;
+    color: #e2e8f0;
+    border: none;
+    font-size: 13.5px;
+    line-height: 1.65;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* Code block language badge */
+  .markdown-body pre::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #4a5068;
+    font-family: -apple-system, sans-serif;
+  }
+
+  .markdown-body hr {
+    border: none;
+    border-top: 2px solid var(--border);
+    margin: 36px 0;
+  }
+
+  /* ── Tables ── */
+  .markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    font-size: 14px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .markdown-body th {
+    background: #f1f3f9;
+    font-weight: 700;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .markdown-body td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .markdown-body tr:last-child td { border-bottom: none; }
+  .markdown-body tr:nth-child(even) td { background: #fafafa; }
+  .markdown-body td code { font-size: 12px; }
+
+  /* ── Blockquotes as tip boxes ── */
+  .markdown-body blockquote {
+    border-left: 4px solid var(--tip-border);
+    background: var(--tip-bg);
+    padding: 12px 18px;
+    margin: 16px 0 24px;
+    border-radius: 0 8px 8px 0;
+    color: #1e40af;
+  }
+
+  .markdown-body blockquote p { margin: 0; }
+
+  /* ── Senior Tips section styling ── */
+  .tips-section {
+    background: linear-gradient(135deg, #fff7ed, #fff);
+    border: 1px solid #fed7aa;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 24px 0;
+  }
+
+  .tips-section h2 { color: #c2410c; }
+
+  /* ── Navigation Footer ── */
+  .chapter-nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 60px;
+    padding-top: 28px;
+    border-top: 2px solid var(--border);
+    gap: 16px;
+  }
+
+  .chapter-nav-btn {
+    flex: 1;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    background: white;
+    transition: all 0.2s;
+    text-align: left;
+    max-width: 300px;
+  }
+
+  .chapter-nav-btn:hover {
+    border-color: var(--accent);
+    box-shadow: 0 4px 12px rgba(255,105,75,0.1);
+  }
+
+  .chapter-nav-btn.next { text-align: right; margin-left: auto; }
+
+  .nav-btn-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .nav-btn-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* ── Overview Cards (home page) ── */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 32px 0;
+  }
+
+  .overview-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .overview-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.2s;
+    transform-origin: left;
+  }
+
+  .overview-card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .overview-card:hover::before { transform: scaleX(1); }
+
+  .card-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .card-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* ── Quick ref command blocks on home ── */
+  .quick-ref {
+    background: #1e2130;
+    border-radius: 10px;
+    padding: 24px;
+    margin: 24px 0;
+  }
+
+  .quick-ref-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #6b7385;
+    margin-bottom: 12px;
+  }
+
+  .quick-ref code {
+    display: block;
+    color: #e2e8f0;
+    font-family: 'SF Mono', Consolas, monospace;
+    font-size: 13px;
+    line-height: 2;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+
+  .quick-ref code .comment { color: #4a5568; }
+
+  /* highlight.js overrides for dark theme */
+  .hljs { background: none; padding: 0; }
+  .hljs-keyword, .hljs-selector-tag { color: #c792ea; }
+  .hljs-string { color: #c3e88d; }
+  .hljs-comment { color: #546e7a; font-style: italic; }
+  .hljs-number { color: #f78c6c; }
+  .hljs-built_in { color: #80cbc4; }
+  .hljs-title { color: #82aaff; }
+  .hljs-attr { color: #ffcb6b; }
+  .hljs-literal { color: #ff5370; }
+  .hljs-variable { color: #f07178; }
+  .hljs-type { color: #decbc6; }
+  .hljs-name { color: #f07178; }
+
+  /* scrollbar */
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: #3d4460; border-radius: 2px; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; }
+    .content-wrap { padding: 24px 20px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <span>dbt</span>
+      <span class="badge">DuckDB</span>
+    </div>
+    <div class="sidebar-subtitle">Complete Learning Guide</div>
+  </div>
+
+  <div class="sidebar-search">
+    <input type="text" id="searchInput" placeholder="Search chapters..." oninput="filterNav(this.value)">
+  </div>
+
+  <nav class="sidebar-nav" id="sidebarNav">
+    <div class="nav-section-label">Start Here</div>
+    <div class="nav-item active" onclick="showChapter('overview')" data-label="Overview">
+      🏠 Overview &amp; Quick Start
+    </div>
+
+    <div class="nav-section-label">Core Concepts</div>
+    <div class="nav-item" onclick="showChapter('ch01')" data-label="Getting Started">
+      <span>01</span> Getting Started <span class="nav-badge">basics</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch02')" data-label="Seeds">
+      <span>02</span> Seeds <span class="nav-badge">data</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch03')" data-label="Staging Layer">
+      <span>03</span> Staging Layer <span class="nav-badge">models</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch04')" data-label="Marts Layer">
+      <span>04</span> Marts Layer <span class="nav-badge">models</span>
+    </div>
+
+    <div class="nav-section-label">Quality &amp; Docs</div>
+    <div class="nav-item" onclick="showChapter('ch05')" data-label="Testing">
+      <span>05</span> Testing <span class="nav-badge">quality</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch06')" data-label="Documentation">
+      <span>06</span> Documentation <span class="nav-badge">docs</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch07')" data-label="Sources">
+      <span>07</span> Sources <span class="nav-badge">data</span>
+    </div>
+
+    <div class="nav-section-label">Advanced</div>
+    <div class="nav-item" onclick="showChapter('ch08')" data-label="Macros Jinja">
+      <span>08</span> Macros &amp; Jinja <span class="nav-badge">advanced</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch09')" data-label="Incremental Models">
+      <span>09</span> Incremental Models <span class="nav-badge">perf</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch10')" data-label="Snapshots SCD2">
+      <span>10</span> Snapshots (SCD2) <span class="nav-badge">history</span>
+    </div>
+
+    <div class="nav-section-label">Ecosystem</div>
+    <div class="nav-item" onclick="showChapter('ch11')" data-label="Analyses Exposures">
+      <span>11</span> Analyses &amp; Exposures <span class="nav-badge">ops</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch12')" data-label="Hooks Operations">
+      <span>12</span> Hooks &amp; Operations <span class="nav-badge">ops</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch13')" data-label="Packages">
+      <span>13</span> Packages <span class="nav-badge">ecosystem</span>
+    </div>
+    <div class="nav-item" onclick="showChapter('ch14')" data-label="Best Practices">
+      <span>14</span> Best Practices <span class="nav-badge">senior</span>
+    </div>
+  </nav>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main">
+  <div class="topbar">
+    <div class="breadcrumb">dbt-DuckDB Guide › <span id="breadcrumbText">Overview</span></div>
+    <div class="topbar-actions">
+      <a class="btn" href="#" onclick="window.print();return false;">🖨 Print</a>
+    </div>
+  </div>
+
+  <div class="content-wrap">
+    <div id="chapterContent" class="markdown-body"></div>
+    <div class="chapter-nav" id="chapterNavButtons"></div>
+  </div>
+</main>
+
+<!-- ═══════════════ CHAPTER DATA ═══════════════ -->
+
+<script id="data-overview" type="text/plain">
+# dbt-DuckDB Learning Project
+
+A hands-on dbt project using DuckDB as the warehouse. Covers every major dbt feature from seeds to snapshots, written from a senior practitioner's perspective.
+
+## Quick Start
+
+```bash
+cd dbt-duckdb
+source .venv/bin/activate        # activate venv (WSL2/Linux)
+dbt debug                        # verify connection
+dbt seed                         # load raw CSV data
+dbt run                          # build all models
+dbt test                         # run all tests
+dbt docs generate && dbt docs serve  # open docs in browser
+```
+
+## Project Data Model
+
+```
+seeds/                     raw CSV files (source of truth for this project)
+  raw_customers.csv
+  raw_orders.csv
+  raw_payments.csv
+        │
+        ▼
+models/staging/            clean + rename + cast
+  stg_customers
+  stg_orders
+  stg_payments
+        │
+        ▼
+models/marts/              business-ready facts and dimensions
+  dim_customers            one row per customer with lifetime metrics
+  fct_orders               one row per order with payment details
+```
+
+## Learning Path (read in order)
+
+| # | Guide | What You Learn |
+|---|-------|----------------|
+| 01 | Getting Started | Install, configure, first run |
+| 02 | Seeds | Load raw data from CSV files |
+| 03 | Staging Layer | Clean, rename, cast raw data |
+| 04 | Marts Layer | Facts, dimensions, business logic |
+| 05 | Testing | Schema tests, singular tests, custom generics |
+| 06 | Documentation | dbt docs, descriptions, lineage graph |
+| 07 | Sources | Connect to live database tables |
+| 08 | Macros & Jinja | Reusable SQL, Jinja templating |
+| 09 | Incremental Models | Process only new/changed rows |
+| 10 | Snapshots | Track slowly changing dimensions (SCD Type 2) |
+| 11 | Analyses & Exposures | Ad-hoc SQL, downstream dependencies |
+| 12 | Hooks & Operations | Pre/post-run SQL, one-off operations |
+| 13 | Packages | dbt-utils, dbt-expectations, community packages |
+| 14 | Best Practices | Naming, structure, CI/CD, senior patterns |
+
+## Key Commands Reference
+
+```bash
+# Run specific models
+dbt run --select stg_customers
+dbt run --select +fct_orders          # fct_orders + all its upstream models
+dbt run --select fct_orders+          # fct_orders + all its downstream models
+dbt run --select staging.*            # all models in staging folder
+
+# Testing
+dbt test --select stg_customers
+dbt test --store-failures             # save failed rows to the warehouse
+
+# Inspection
+dbt ls                                # list all resources
+dbt ls --select source:*             # list all sources
+dbt ls --resource-type model         # list models only
+
+# Compilation (no execution, just SQL output)
+dbt compile --select fct_orders
+cat target/compiled/my_project/models/marts/fct_orders.sql
+
+# Full refresh (re-build from scratch, ignores incremental logic)
+dbt run --full-refresh
+```
+</script>
+
+<script id="data-ch01" type="text/plain">
+# 01 — Getting Started
+
+## What is dbt?
+
+dbt (data build tool) is a transformation framework that lets you write SQL `SELECT` statements and handles the rest: creating tables/views, running tests, generating documentation, and managing dependencies between models.
+
+**dbt's mental model:**
+- You write `SELECT` statements (models)
+- dbt wraps them in `CREATE TABLE AS` or `CREATE VIEW AS`
+- dbt resolves the order to run them (DAG)
+- dbt runs tests, generates docs, tracks lineage
+
+## Installation
+
+```bash
+# Create a virtual environment (do this once)
+python -m venv .venv
+source .venv/bin/activate          # Linux/WSL2
+# .venv\Scripts\activate           # Windows PowerShell
+
+# Install dbt with DuckDB adapter
+pip install dbt-duckdb
+
+# Verify
+dbt --version
+```
+
+## Project Structure
+
+After `dbt init my_project`, you get:
+
+```
+my_project/
+├── dbt_project.yml        # project config (name, model paths, materializations)
+├── profiles.yml           # database connection (usually lives in ~/.dbt/)
+├── models/                # your SQL transformations
+├── seeds/                 # raw CSV files to load
+├── tests/                 # custom (singular) test SQL files
+├── macros/                # reusable Jinja/SQL functions
+├── analyses/              # ad-hoc SQL (not materialized)
+├── snapshots/             # SCD Type 2 history tracking
+└── target/                # compiled SQL + artifacts (gitignore this)
+```
+
+## dbt_project.yml Explained
+
+```yaml
+name: my_project
+version: '1.0.0'
+config-version: 2
+
+profile: my_project      # must match a profile in profiles.yml
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
+
+target-path: "target"
+
+models:
+  my_project:
+    staging:
+      +materialized: view      # all staging models are views
+      +schema: staging
+    marts:
+      +materialized: table     # all mart models are tables
+      +schema: marts
+```
+
+## profiles.yml Explained
+
+```yaml
+my_project:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: data/dev.duckdb
+      threads: 4
+
+    prod:
+      type: duckdb
+      path: data/prod.duckdb
+      threads: 8
+```
+
+For other warehouses, `type` changes (`bigquery`, `snowflake`, `redshift`, `postgres`) but your model SQL stays identical.
+
+## Your First Run
+
+```bash
+# 1. Verify everything is wired up
+dbt debug
+# Expect: "All checks passed!"
+
+# 2. Load seed data (CSV -> database tables)
+dbt seed
+
+# 3. Build all models
+dbt run
+
+# 4. Run all tests
+dbt test
+
+# 5. Generate and browse docs
+dbt docs generate
+dbt docs serve              # opens http://localhost:8080
+```
+
+## The ref() Function — Most Important Concept
+
+`ref()` is how dbt models reference each other. Never hardcode table names.
+
+```sql
+-- WRONG — hardcoded table name breaks in prod
+SELECT * FROM dev.staging.stg_customers
+
+-- RIGHT — ref() resolves the correct schema/database at runtime
+SELECT * FROM {{ ref('stg_customers') }}
+```
+
+Why `ref()` matters:
+1. dbt builds a dependency graph — runs models in correct order
+2. Works in dev and prod (resolves to the right schema automatically)
+3. Shows lineage in the docs graph
+
+## Selectors — Run Only What You Need
+
+```bash
+# Run one model
+dbt run --select stg_customers
+
+# Run a model + everything upstream (its dependencies)
+dbt run --select +fct_orders
+
+# Run a model + everything downstream (things that depend on it)
+dbt run --select stg_customers+
+
+# Run all models in a folder
+dbt run --select staging.*
+
+# Run models with a specific tag
+dbt run --select tag:daily
+
+# Exclude something
+dbt run --select staging.* --exclude stg_payments
+```
+
+## What Happens When You Run dbt?
+
+1. dbt reads all `.sql` files in `models/`
+2. Parses `{{ ref() }}` and `{{ source() }}` calls to build a DAG
+3. Topologically sorts the DAG (no circular dependencies)
+4. For each model, compiles Jinja to plain SQL
+5. Executes `CREATE TABLE/VIEW AS` your SELECT
+6. Writes compiled SQL to `target/compiled/`
+
+## Common Errors
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `Could not find profile` | profiles.yml missing or wrong name | Check profile name matches `dbt_project.yml` |
+| `Relation not found` | Referenced model not built yet | Use `dbt run --select +model_name` |
+| `Compilation error` | Bad Jinja syntax | Run `dbt compile` to see rendered SQL |
+| `Test failed` | Data quality issue | Run `dbt test --store-failures` |
+</script>
+
+<script id="data-ch02" type="text/plain">
+# 02 — Seeds
+
+## What Are Seeds?
+
+Seeds are CSV files that dbt loads into your warehouse as tables. Use them for:
+- Small, slow-changing reference data (country codes, status mappings, exchange rates)
+- Raw data in learning/dev projects (like this one)
+- Test fixtures
+
+**Seeds are NOT for:** large datasets, frequently changing data, or production ingestion pipelines. Use a proper loader (Airbyte, Fivetran, Stitch) for that.
+
+## Project Seeds
+
+This project has three seeds in `seeds/`:
+
+```
+seeds/
+├── raw_customers.csv    (10 rows — customer master data)
+├── raw_orders.csv       (20 rows — order transactions)
+└── raw_payments.csv     (20 rows — payment records per order)
+```
+
+## Running Seeds
+
+```bash
+# Load all seeds
+dbt seed
+
+# Load a specific seed
+dbt seed --select raw_customers
+
+# Full refresh (drop and recreate the table)
+dbt seed --full-refresh
+```
+
+After `dbt seed`, you'll find tables in your DuckDB file:
+- `main.raw_customers`
+- `main.raw_orders`
+- `main.raw_payments`
+
+## Configuring Seeds
+
+### In dbt_project.yml
+
+```yaml
+seeds:
+  my_project:
+    +schema: raw
+    +quote_columns: false
+
+    raw_customers:
+      +column_types:
+        id: integer
+        created_at: date
+```
+
+### With a schema.yml (documentation + tests on seeds)
+
+```yaml
+version: 2
+
+seeds:
+  - name: raw_customers
+    description: "Raw customer data loaded from the source system CSV export."
+    columns:
+      - name: id
+        description: "Primary key."
+        tests:
+          - unique
+          - not_null
+      - name: email
+        tests:
+          - not_null
+
+  - name: raw_orders
+    description: "Raw order transactions."
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: [completed, placed, shipped, returned]
+
+  - name: raw_payments
+    description: "Raw payment records, one per payment attempt."
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+```
+
+```bash
+dbt test --select raw_customers raw_orders raw_payments
+```
+
+## How Seeds Relate to the Rest of the Project
+
+Staging models reference seeds with `ref()`:
+
+```sql
+-- models/staging/stg_customers.sql
+SELECT
+    id AS customer_id,
+    lower(email) AS email,
+    first_name || ' ' || last_name AS full_name,
+    cast(created_at AS date) AS created_at
+FROM {{ ref('raw_customers') }}   -- ref() works on seeds too
+```
+
+## When to Use Sources Instead
+
+Once raw data lives in a proper database table (loaded by an ingestion tool), replace `ref()` with `source()`:
+
+```sql
+-- After migrating from seed to real source:
+FROM {{ source('raw', 'customers') }}
+```
+
+## Senior Tips
+
+- Put seeds in a `raw` or `seeds` schema, never the same schema as your models.
+- Add `column_types` explicitly — dbt infers types from CSV values and can get it wrong (e.g., leading-zero zip codes become integers).
+- Keep seed files small. If a CSV exceeds ~1000 rows, it belongs in the warehouse as a source table.
+- Commit seeds to git — they are source-controlled reference data.
+</script>
+
+<script id="data-ch03" type="text/plain">
+# 03 — Staging Layer
+
+## Purpose of the Staging Layer
+
+Staging models are the first transformation step. Their only job is to make raw data consistent and usable — not to apply business logic.
+
+**Staging models do:**
+- Rename columns to your project's standard naming convention
+- Cast data types (string to date, string to decimal)
+- Normalize values (lowercase strings, trim whitespace)
+- Filter out obviously bad rows
+- Rename the primary key to `<entity>_id` format
+
+**Staging models do NOT:**
+- Join multiple sources together
+- Apply business rules
+- Aggregate data
+
+One staging model = one source table.
+
+## Project Staging Models
+
+```
+models/staging/
+├── stg_customers.sql
+├── stg_orders.sql
+├── stg_payments.sql
+└── schema.yml
+```
+
+## stg_customers.sql — Annotated
+
+```sql
+-- models/staging/stg_customers.sql
+
+SELECT
+    -- Rename pk to follow <entity>_id convention
+    id                                      AS customer_id,
+
+    -- Normalize email to lowercase
+    lower(email)                            AS email,
+
+    first_name,
+    last_name,
+
+    -- Derived convenience field
+    first_name || ' ' || last_name          AS full_name,
+
+    -- Cast to proper type
+    cast(created_at AS date)                AS created_at
+
+FROM {{ ref('raw_customers') }}
+```
+
+## stg_orders.sql — Annotated
+
+```sql
+-- models/staging/stg_orders.sql
+
+SELECT
+    id                                      AS order_id,
+    customer_id,
+    cast(order_date AS date)                AS order_date,
+    lower(status)                           AS status,
+    cast(amount AS decimal(10, 2))          AS amount
+
+FROM {{ ref('raw_orders') }}
+```
+
+## stg_payments.sql — Annotated
+
+```sql
+-- models/staging/stg_payments.sql
+
+SELECT
+    id                                      AS payment_id,
+    order_id,
+    lower(payment_method)                   AS payment_method,
+    cast(amount AS decimal(10, 2))          AS amount,
+    lower(status)                           AS payment_status
+
+FROM {{ ref('raw_payments') }}
+```
+
+## schema.yml — Documentation and Tests
+
+```yaml
+version: 2
+
+models:
+  - name: stg_customers
+    description: "Cleaned and standardized customer records from raw_customers."
+    columns:
+      - name: customer_id
+        description: "Primary key."
+        tests:
+          - unique
+          - not_null
+      - name: email
+        tests:
+          - not_null
+      - name: created_at
+        tests:
+          - not_null
+
+  - name: stg_orders
+    description: "Cleaned order records."
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: [completed, placed, shipped, returned]
+
+  - name: stg_payments
+    description: "Cleaned payment records."
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: payment_status
+        tests:
+          - accepted_values:
+              values: [success, pending, fail]
+```
+
+## Materialization: Views vs Tables
+
+Staging models are configured as **views** in `dbt_project.yml`:
+
+```yaml
+models:
+  my_project:
+    staging:
+      +materialized: view
+```
+
+**Why views for staging?**
+- No storage cost
+- Always reflect the latest raw data
+- Fast to rebuild (no data movement)
+
+**When to switch staging to tables:**
+- Source data is huge and re-querying it is expensive
+- Staging transformations are computationally heavy
+- Multiple mart models fan out from the same staging model
+
+## Common Staging Patterns
+
+### Pattern 1: Surrogate Keys
+
+```sql
+SELECT
+    {{ dbt_utils.generate_surrogate_key(['id', 'source_system']) }} AS customer_key,
+    id AS customer_id
+FROM {{ ref('raw_customers') }}
+```
+
+### Pattern 2: Handling Nulls at Source
+
+```sql
+SELECT
+    id                                          AS order_id,
+    coalesce(customer_id, -1)                   AS customer_id,
+    coalesce(cast(order_date AS date), current_date) AS order_date,
+    coalesce(lower(status), 'unknown')          AS status,
+    coalesce(cast(amount AS decimal(10,2)), 0)  AS amount
+FROM {{ ref('raw_orders') }}
+```
+
+### Pattern 3: Deduplication
+
+```sql
+WITH source AS (
+    SELECT * FROM {{ ref('raw_orders') }}
+),
+
+deduped AS (
+    SELECT
+        *,
+        row_number() OVER (
+            PARTITION BY id
+            ORDER BY updated_at DESC
+        ) AS rn
+    FROM source
+)
+
+SELECT
+    id          AS order_id,
+    customer_id,
+    order_date,
+    status,
+    amount
+FROM deduped
+WHERE rn = 1
+```
+
+### Pattern 4: Unpivoting Columns
+
+```sql
+-- DuckDB supports UNPIVOT natively
+SELECT order_id, month, revenue
+FROM raw_monthly_revenue
+UNPIVOT (revenue FOR month IN (jan, feb, mar, apr))
+```
+
+## Naming Conventions
+
+| Convention | Example |
+|-----------|---------|
+| Staging model prefix | `stg_` |
+| Primary key format | `<entity>_id` |
+| Boolean columns | `is_` prefix (`is_active`, `is_paid`) |
+| Timestamps | `_at` suffix (`created_at`, `updated_at`) |
+| Dates | `_date` suffix (`order_date`) |
+
+## Senior Tips
+
+- Never join two sources in a staging model.
+- Keep staging models short — if over 30 lines, it's doing too much.
+- Cast types in staging, not in marts.
+- Add a `_loaded_at` timestamp if your raw data doesn't have one.
+- Use CTEs (not subqueries) to keep complex staging models readable.
+</script>
+
+<script id="data-ch04" type="text/plain">
+# 04 — Marts Layer
+
+## Purpose of the Marts Layer
+
+Marts are the business-facing output of your dbt project. They answer specific business questions and serve analysts, dashboards, and downstream consumers.
+
+**Marts models do:**
+- Join staging models together
+- Apply business logic and definitions
+- Aggregate metrics
+- Build dimensions and facts
+
+**Data warehouse modeling style:** Kimball-style star schema (facts + dimensions).
+
+## Kimball Star Schema Basics
+
+```
+                    dim_customers
+                         |
+fct_orders ──────────────┘
+
+- Fact table (fct_orders): one row per event/transaction
+- Dimension table (dim_customers): one row per entity
+```
+
+## dim_customers.sql — Annotated
+
+```sql
+-- models/marts/dim_customers.sql
+
+WITH customers AS (
+    SELECT * FROM {{ ref('stg_customers') }}
+),
+
+orders AS (
+    SELECT * FROM {{ ref('stg_orders') }}
+),
+
+customer_orders AS (
+    SELECT
+        customer_id,
+        count(order_id)                                     AS total_orders,
+        sum(amount)                                         AS lifetime_value,
+        min(order_date)                                     AS first_order_date,
+        max(order_date)                                     AS most_recent_order_date,
+        count(CASE WHEN status = 'completed' THEN 1 END)   AS completed_orders,
+        count(CASE WHEN status = 'returned'  THEN 1 END)   AS returned_orders
+    FROM orders
+    GROUP BY customer_id
+)
+
+SELECT
+    c.customer_id,
+    c.email,
+    c.full_name,
+    c.first_name,
+    c.last_name,
+    c.created_at,
+    coalesce(o.total_orders,         0)     AS total_orders,
+    coalesce(o.lifetime_value,       0)     AS lifetime_value,
+    coalesce(o.completed_orders,     0)     AS completed_orders,
+    coalesce(o.returned_orders,      0)     AS returned_orders,
+    o.first_order_date,
+    o.most_recent_order_date
+
+FROM customers c
+LEFT JOIN customer_orders o USING (customer_id)
+```
+
+## fct_orders.sql — Annotated
+
+```sql
+-- models/marts/fct_orders.sql
+
+WITH orders AS (
+    SELECT * FROM {{ ref('stg_orders') }}
+),
+
+payments AS (
+    SELECT * FROM {{ ref('stg_payments') }}
+),
+
+payment_summary AS (
+    SELECT
+        order_id,
+        sum(amount)                                             AS amount_paid,
+        count(payment_id)                                       AS payment_attempts,
+        max(CASE WHEN payment_status = 'success'
+                 THEN payment_method END)                      AS payment_method,
+        bool_or(payment_status = 'success')                    AS is_paid
+    FROM payments
+    GROUP BY order_id
+)
+
+SELECT
+    o.order_id,
+    o.customer_id,
+    o.order_date,
+    o.status                            AS order_status,
+    o.amount                            AS order_amount,
+    coalesce(p.amount_paid,        0)  AS amount_paid,
+    coalesce(p.payment_attempts,   0)  AS payment_attempts,
+    p.payment_method,
+    coalesce(p.is_paid,        false)  AS is_paid
+
+FROM orders o
+LEFT JOIN payment_summary p USING (order_id)
+```
+
+## Materialization: Tables
+
+```yaml
+models:
+  my_project:
+    marts:
+      +materialized: table
+```
+
+**Why tables for marts?**
+- Analysts query marts repeatedly — tables are fast
+- Dashboards need predictable query performance
+- Pay computation cost once at build time
+
+## CTE Pattern (Use This Always)
+
+```sql
+-- 1. One CTE per upstream model
+WITH customers AS (
+    SELECT * FROM {{ ref('stg_customers') }}
+),
+
+orders AS (
+    SELECT * FROM {{ ref('stg_orders') }}
+),
+
+-- 2. Intermediate CTEs for transformations
+order_metrics AS (
+    SELECT
+        customer_id,
+        count(*) AS total_orders
+    FROM orders
+    GROUP BY customer_id
+),
+
+-- 3. Final SELECT assembles the output
+final AS (
+    SELECT
+        c.customer_id,
+        c.email,
+        coalesce(m.total_orders, 0) AS total_orders
+    FROM customers c
+    LEFT JOIN order_metrics m USING (customer_id)
+)
+
+SELECT * FROM final
+```
+
+## Common Marts Patterns
+
+### Pattern 1: Date Spine (fill time series gaps)
+
+```sql
+WITH date_spine AS (
+    {{ dbt_utils.date_spine(
+        datepart="day",
+        start_date="cast('2023-01-01' as date)",
+        end_date="cast('2023-12-31' as date)"
+    ) }}
+),
+
+daily_orders AS (
+    SELECT order_date, count(*) AS order_count
+    FROM {{ ref('stg_orders') }}
+    GROUP BY order_date
+)
+
+SELECT
+    d.date_day,
+    coalesce(o.order_count, 0) AS order_count
+FROM date_spine d
+LEFT JOIN daily_orders o ON d.date_day = o.order_date
+```
+
+### Pattern 2: Cohort Analysis
+
+```sql
+WITH customers AS (
+    SELECT * FROM {{ ref('dim_customers') }}
+),
+
+cohort AS (
+    SELECT
+        date_trunc('month', first_order_date)   AS cohort_month,
+        count(customer_id)                       AS cohort_size,
+        sum(lifetime_value)                      AS cohort_revenue
+    FROM customers
+    WHERE first_order_date IS NOT NULL
+    GROUP BY 1
+)
+
+SELECT * FROM cohort ORDER BY cohort_month
+```
+
+### Pattern 3: Running Totals
+
+```sql
+SELECT
+    order_date,
+    sum(order_amount)   AS daily_revenue,
+    sum(sum(order_amount)) OVER (ORDER BY order_date) AS cumulative_revenue
+FROM {{ ref('fct_orders') }}
+WHERE order_status = 'completed'
+GROUP BY order_date
+ORDER BY order_date
+```
+
+## Senior Tips
+
+- One fact table answers one business question.
+- Use `coalesce` for LEFT JOIN results — NULL amounts break downstream aggregations.
+- Name marts for their consumers: `fct_orders` not `orders_transformed`.
+- Keep the grain explicit in the description: "one row per order".
+- Avoid `SELECT *` in marts — be explicit about which columns you expose.
+</script>
+
+<script id="data-ch05" type="text/plain">
+# 05 — Testing
+
+## Why Test in dbt?
+
+Data tests catch bugs that code tests can't — they validate actual data, not logic. A model can compile and run without errors but still produce wrong results (duplicate keys, nulls in required columns, broken referential integrity).
+
+## Three Types of dbt Tests
+
+| Type | Where | What it tests |
+|------|-------|---------------|
+| Schema tests (generic) | `schema.yml` | Columns: uniqueness, null, accepted values, relationships |
+| Singular tests | `tests/*.sql` | Custom SQL that returns failing rows |
+| Custom generic tests | `macros/` | Reusable parameterized test logic |
+
+## Schema Tests (Generic Tests)
+
+### 1. `unique` — No duplicate values
+
+```yaml
+- name: customer_id
+  tests:
+    - unique
+```
+
+Generated SQL:
+```sql
+SELECT customer_id, count(*) AS n
+FROM staging.stg_customers
+GROUP BY customer_id
+HAVING count(*) > 1
+```
+
+### 2. `not_null` — No null values
+
+```yaml
+- name: email
+  tests:
+    - not_null
+```
+
+### 3. `accepted_values` — Enum validation
+
+```yaml
+- name: status
+  tests:
+    - accepted_values:
+        values: [completed, placed, shipped, returned]
+```
+
+### 4. `relationships` — Referential integrity
+
+```yaml
+- name: customer_id
+  tests:
+    - relationships:
+        to: ref('dim_customers')
+        field: customer_id
+```
+
+## Full schema.yml Example
+
+```yaml
+version: 2
+
+models:
+  - name: fct_orders
+    description: "One row per order."
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: [completed, placed, shipped, returned]
+
+      - name: order_amount
+        tests: [not_null]
+
+      - name: is_paid
+        tests: [not_null]
+```
+
+## Singular Tests (Custom SQL)
+
+Write plain SQL in `tests/` — a non-empty result = failure:
+
+```sql
+-- tests/assert_orders_have_positive_amount.sql
+SELECT order_id, order_amount
+FROM {{ ref('fct_orders') }}
+WHERE order_status = 'completed'
+  AND order_amount <= 0
+```
+
+```sql
+-- tests/assert_no_future_orders.sql
+SELECT order_id, order_date
+FROM {{ ref('fct_orders') }}
+WHERE order_date > current_date
+```
+
+```sql
+-- tests/assert_payment_amount_matches_order.sql
+SELECT
+    order_id,
+    order_amount,
+    amount_paid
+FROM {{ ref('fct_orders') }}
+WHERE is_paid = true
+  AND amount_paid < order_amount
+```
+
+## Custom Generic Tests (Reusable)
+
+```sql
+-- macros/test_is_positive.sql
+{% test is_positive(model, column_name) %}
+    SELECT {{ column_name }}
+    FROM {{ model }}
+    WHERE {{ column_name }} <= 0
+{% endtest %}
+```
+
+```yaml
+- name: order_amount
+  tests:
+    - is_positive
+```
+
+```sql
+-- macros/test_between.sql
+{% test between(model, column_name, min_value, max_value) %}
+    SELECT {{ column_name }}
+    FROM {{ model }}
+    WHERE {{ column_name }} < {{ min_value }}
+       OR {{ column_name }} > {{ max_value }}
+{% endtest %}
+```
+
+```yaml
+- name: payment_attempts
+  tests:
+    - between:
+        min_value: 0
+        max_value: 10
+```
+
+## Running Tests
+
+```bash
+dbt test                                  # all tests
+dbt test --select stg_customers           # specific model
+dbt test --select +fct_orders             # model + all upstream
+dbt test --select test_type:generic       # schema tests only
+dbt test --select test_type:singular      # singular tests only
+dbt test --store-failures                 # save failing rows to warehouse
+```
+
+Query failing rows:
+```sql
+SELECT * FROM dbt_test__audit.not_null_stg_customers_email;
+```
+
+## Test Severity
+
+```yaml
+- name: amount_paid
+  tests:
+    - not_null:
+        severity: warn          # warning, doesn't fail the run
+        # error_if: ">= 10"
+        # warn_if: ">= 1"
+```
+
+## Testing Strategy by Layer
+
+| Layer | Required Tests | Optional Tests |
+|-------|---------------|----------------|
+| Seeds | unique + not_null on PKs | accepted_values on enums |
+| Staging | unique + not_null on PKs | accepted_values, not_null on FKs |
+| Marts | unique + not_null on PKs, relationships | is_positive, between, singular rules |
+
+## Senior Tips
+
+- Test every primary key for `unique` and `not_null` — always, no exceptions.
+- Test every foreign key for `relationships` — catches join bugs early.
+- Use `--store-failures` during development; it's the fastest way to debug.
+- Run `dbt test` in CI on every PR.
+</script>
+
+<script id="data-ch06" type="text/plain">
+# 06 — Documentation
+
+## Why Document in dbt?
+
+dbt documentation is auto-generated from your `schema.yml` files. The result is a browsable data catalog with model descriptions, column-level descriptions, a lineage DAG, and test coverage.
+
+## Generating and Serving Docs
+
+```bash
+dbt docs generate                         # creates target/catalog.json
+dbt docs serve                            # opens http://localhost:8080
+dbt docs serve --host 0.0.0.0 --port 9090
+```
+
+## Adding Descriptions
+
+### Model-level description
+
+```yaml
+models:
+  - name: fct_orders
+    description: >
+      One row per order. Grain: order_id.
+      Joins stg_orders with aggregated payment data from stg_payments.
+      Use this as the primary source for order-level revenue analysis.
+```
+
+### Column-level description
+
+```yaml
+    columns:
+      - name: order_id
+        description: "Primary key. Unique identifier for each order."
+
+      - name: is_paid
+        description: >
+          True when at least one payment with status='success' exists.
+          False for orders with only pending or failed payment attempts.
+
+      - name: amount_paid
+        description: "Sum of all successful payment amounts. 0 if unpaid."
+```
+
+### Using doc blocks (for reusable long descriptions)
+
+Create `models/docs.md`:
+
+```
+{% docs order_status %}
+Current status of the order in the fulfillment pipeline.
+
+Possible values:
+- placed — order received, not yet processed
+- shipped — order dispatched to carrier
+- completed — order delivered and accepted
+- returned — customer returned the order
+{% enddocs %}
+```
+
+Reference in `schema.yml`:
+```yaml
+- name: order_status
+  description: "{{ doc('order_status') }}"
+```
+
+## Tags for Filtering
+
+```yaml
+models:
+  - name: fct_orders
+    config:
+      tags: ['finance', 'daily', 'core']
+```
+
+Or in `dbt_project.yml` for bulk tagging:
+```yaml
+models:
+  my_project:
+    marts:
+      +tags: ['marts']
+    staging:
+      +tags: ['staging']
+```
+
+```bash
+dbt run --select tag:daily
+```
+
+## Meta — Structured Metadata
+
+```yaml
+models:
+  - name: fct_orders
+    meta:
+      owner: "analytics-team@company.com"
+      sla: "99.9%"
+      refresh_frequency: "daily at 6am UTC"
+      downstream_dashboards:
+        - "Revenue Dashboard (Looker)"
+        - "Operations Report (Tableau)"
+```
+
+## Exposures (Documenting Downstream Consumers)
+
+```yaml
+# models/exposures.yml
+version: 2
+
+exposures:
+  - name: revenue_dashboard
+    type: dashboard
+    maturity: high
+    url: https://looker.company.com/dashboards/42
+    description: "Executive revenue dashboard. Updates daily."
+    depends_on:
+      - ref('fct_orders')
+      - ref('dim_customers')
+    owner:
+      name: "Data Team"
+      email: "data@company.com"
+
+  - name: churn_prediction_model
+    type: ml
+    maturity: medium
+    description: "ML model that predicts customer churn."
+    depends_on:
+      - ref('dim_customers')
+    owner:
+      name: "ML Team"
+      email: "ml@company.com"
+```
+
+## Senior Tips
+
+- Write descriptions for every model and every column that isn't self-explanatory.
+- Use the lineage graph as your primary onboarding tool.
+- Use `meta.owner` consistently — when something breaks at 2am, you need to know who owns the model.
+- `dbt docs generate` produces `target/catalog.json` — ingest this into DataHub, Atlan, or Metaphor.
+</script>
+
+<script id="data-ch07" type="text/plain">
+# 07 — Sources
+
+## What Are Sources?
+
+Sources are database tables that exist in your warehouse but are loaded by an external tool (Fivetran, Airbyte, Stitch, custom ETL).
+
+Sources provide:
+- A named, documented entry point for raw data
+- Freshness checks (alerts when data stops arriving)
+- Lineage that extends from external systems into your dbt DAG
+
+**Seeds vs Sources:**
+
+| | Seeds | Sources |
+|--|-------|---------|
+| Data stored | In git (CSV) | In the warehouse |
+| Best for | Small reference data | Large/live production data |
+| Reference with | `{{ ref('raw_customers') }}` | `{{ source('raw', 'customers') }}` |
+| Freshness checks | No | Yes |
+
+## Defining Sources
+
+```yaml
+# models/staging/sources.yml
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw tables loaded by Fivetran from production PostgreSQL."
+    database: my_database
+    schema: raw_data
+
+    tables:
+      - name: customers
+        description: "Customer master data from the CRM. Loaded every 6 hours."
+        identifier: tbl_customers     # actual table name if different
+
+        freshness:
+          warn_after:  {count: 12, period: hour}
+          error_after: {count: 24, period: hour}
+        loaded_at_field: _fivetran_synced
+
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: email
+            tests: [not_null]
+
+      - name: orders
+        freshness:
+          warn_after:  {count: 1, period: hour}
+          error_after: {count: 6, period: hour}
+        loaded_at_field: _fivetran_synced
+
+      - name: payments
+        freshness:
+          warn_after:  {count: 2, period: hour}
+          error_after: {count: 12, period: hour}
+        loaded_at_field: _fivetran_synced
+```
+
+## Using Sources in Models
+
+```sql
+-- models/staging/stg_customers.sql
+
+SELECT
+    id              AS customer_id,
+    lower(email)    AS email,
+    first_name || ' ' || last_name AS full_name,
+    cast(created_at AS date) AS created_at
+FROM {{ source('raw', 'customers') }}
+--         ^^^     ^^^^^^^^^^^
+--     source name  table name
+```
+
+## Freshness Checks
+
+```bash
+dbt source freshness
+dbt source freshness --select source:raw.customers
+```
+
+Output:
+```
+Freshness of raw.customers: 3 hours 42 minutes ago
+  PASS (warn: 12h, error: 24h)
+Freshness of raw.orders: 11 hours 15 minutes ago
+  WARN (warn threshold: 1h exceeded)
+```
+
+## Multiple Sources (Real-World Setup)
+
+```yaml
+sources:
+  - name: crm                          # Salesforce via Fivetran
+    schema: salesforce
+    tables:
+      - name: account
+      - name: contact
+      - name: opportunity
+
+  - name: ecommerce                    # Shopify via Fivetran
+    schema: shopify
+    tables:
+      - name: orders
+      - name: customers
+
+  - name: payments                     # Stripe via Fivetran
+    schema: stripe
+    tables:
+      - name: charges
+      - name: refunds
+      - name: subscriptions
+```
+
+## Source Selector Syntax
+
+```bash
+dbt run --select source:raw+              # everything downstream of source 'raw'
+dbt run --select source:raw.customers+   # downstream of raw.customers
+dbt test --select source:raw
+```
+
+## Migrating from Seeds to Sources
+
+1. Create `sources.yml` defining the source tables
+2. Change staging models from `ref('raw_customers')` to `source('raw', 'customers')`
+3. Delete the seed files
+4. Run `dbt run --full-refresh`
+
+## Senior Tips
+
+- Always define sources — never hardcode schema-qualified table names in models.
+- Set `freshness` for every source with a time-sensitive SLA.
+- Use `identifier` when the actual table name doesn't match your preferred naming.
+- Group sources by their system of origin: `source('crm', 'account')` not `source('raw', 'crm_account')`.
+- In large projects, keep one `sources.yml` per source system.
+</script>
+
+<script id="data-ch08" type="text/plain">
+# 08 — Macros & Jinja
+
+## What is Jinja?
+
+dbt model files are Jinja templates compiled into SQL before running.
+
+Jinja syntax in dbt:
+- `{{ }}` — expressions (output a value)
+- `{% %}` — statements (control flow, macro calls)
+- `{# #}` — comments (not included in compiled SQL)
+
+## Built-in dbt Jinja Variables
+
+```sql
+{{ target.name }}       -- "dev"
+{{ target.schema }}     -- "main"
+{{ target.database }}   -- "my_project"
+
+{{ this }}              -- relation object for current model
+{{ this.name }}         -- "fct_orders"
+{{ this.schema }}       -- "marts"
+
+{{ project_name }}      -- "my_project"
+
+{{ env_var('MY_VAR') }}              -- errors if not set
+{{ env_var('MY_VAR', 'default') }}   -- returns 'default' if not set
+```
+
+## Conditional Logic
+
+```sql
+SELECT
+    order_id,
+    customer_id,
+    order_amount,
+
+    {% if target.name == 'dev' %}
+    email,
+    full_name,
+    {% endif %}
+
+    order_date
+FROM {{ ref('stg_orders') }}
+
+{% if target.name != 'prod' %}
+LIMIT 1000
+{% endif %}
+```
+
+## Writing Macros
+
+### Simple Macro
+
+```sql
+-- macros/cents_to_dollars.sql
+{% macro cents_to_dollars(column_name) %}
+    round({{ column_name }} / 100.0, 2)
+{% endmacro %}
+```
+
+```sql
+SELECT
+    order_id,
+    {{ cents_to_dollars('amount_cents') }} AS amount_dollars
+FROM {{ ref('stg_orders') }}
+```
+
+### Macro with Default Arguments
+
+```sql
+-- macros/safe_divide.sql
+{% macro safe_divide(numerator, denominator, default=0) %}
+    CASE
+        WHEN {{ denominator }} = 0 OR {{ denominator }} IS NULL
+        THEN {{ default }}
+        ELSE {{ numerator }} / {{ denominator }}
+    END
+{% endmacro %}
+```
+
+```sql
+SELECT
+    {{ safe_divide('completed_orders', 'total_orders') }} AS completion_rate,
+    {{ safe_divide('amount_paid', 'order_amount', 'NULL') }} AS payment_ratio
+FROM {{ ref('dim_customers') }}
+```
+
+### Macro Generating a Full SELECT
+
+```sql
+-- macros/status_counts.sql
+{% macro status_counts(column_name, statuses) %}
+    {% for status in statuses %}
+    count(CASE WHEN {{ column_name }} = '{{ status }}' THEN 1 END) AS {{ status }}_count
+    {%- if not loop.last %},{% endif %}
+    {% endfor %}
+{% endmacro %}
+```
+
+Compiles to:
+```sql
+count(CASE WHEN status = 'completed' THEN 1 END) AS completed_count,
+count(CASE WHEN status = 'placed'    THEN 1 END) AS placed_count,
+count(CASE WHEN status = 'shipped'   THEN 1 END) AS shipped_count,
+count(CASE WHEN status = 'returned'  THEN 1 END) AS returned_count
+```
+
+## The `execute` Flag
+
+Always guard `run_query()` calls with `{% if execute %}`:
+
+```sql
+{% macro get_values(table, column) %}
+    {% set query = "SELECT DISTINCT " ~ column ~ " FROM " ~ table %}
+    {% set results = run_query(query) %}
+    {% if execute %}
+        {{ return(results.columns[0].values()) }}
+    {% else %}
+        {{ return([]) }}
+    {% endif %}
+{% endmacro %}
+```
+
+## Jinja Loops
+
+```sql
+{% set payment_methods = ['credit_card', 'paypal', 'bank_transfer'] %}
+
+{% for method in payment_methods %}
+SELECT
+    '{{ method }}'  AS payment_method,
+    count(*)        AS payment_count
+FROM {{ ref('stg_payments') }}
+WHERE payment_method = '{{ method }}'
+{% if not loop.last %} UNION ALL {% endif %}
+{% endfor %}
+```
+
+## Override generate_schema_name
+
+```sql
+-- macros/generate_schema_name.sql
+{% macro generate_schema_name(custom_schema_name, node) -%}
+    {%- set default_schema = target.schema -%}
+    {%- if custom_schema_name is none -%}
+        {{ default_schema }}
+    {%- else -%}
+        {{ custom_schema_name | trim }}
+    {%- endif -%}
+{%- endmacro %}
+```
+
+## Debugging Macros
+
+```bash
+dbt compile --select fct_orders
+cat target/compiled/my_project/models/marts/fct_orders.sql
+
+dbt run-operation my_macro_name --args '{"param": "value"}'
+```
+
+## Senior Tips
+
+- Don't put business logic in macros — macros are for SQL patterns you repeat.
+- Use `dbt compile` constantly while writing macros.
+- Prefer `dbt-utils` package macros over writing your own.
+- Always add `{% if execute %}` guard around `run_query()` calls.
+- Keep macros short — if over ~30 lines, split it.
+</script>
+
+<script id="data-ch09" type="text/plain">
+# 09 — Incremental Models
+
+## Why Incremental?
+
+Table models rebuild from scratch on every run. Incremental models process only **new or changed rows**, dramatically reducing build time.
+
+**Use incremental when:**
+- Table has millions+ rows
+- New data arrives regularly (daily/hourly loads)
+- Full refresh takes more than a few minutes
+
+**Don't use incremental when:**
+- Data is small
+- Historical rows change frequently
+- You're still prototyping
+
+## How Incremental Works
+
+```
+First run:   SELECT * FROM source                    → CREATE TABLE fct_events
+Second run:  SELECT * FROM source WHERE ts > max(ts) → INSERT INTO fct_events
+```
+
+## Basic Incremental Model
+
+```sql
+-- models/marts/fct_events.sql
+
+{{
+    config(
+        materialized='incremental',
+        unique_key='event_id'
+    )
+}}
+
+SELECT
+    event_id,
+    customer_id,
+    event_type,
+    event_timestamp,
+    page_url,
+    properties
+FROM {{ ref('stg_events') }}
+
+{% if is_incremental() %}
+    WHERE event_timestamp > (
+        SELECT max(event_timestamp) FROM {{ this }}
+    )
+{% endif %}
+```
+
+`{{ this }}` = the current table in the database.
+`is_incremental()` = True on runs after the first one.
+
+## Incremental Strategies
+
+### 1. `append` (default)
+
+New rows inserted, no deduplication. Use for append-only, unique events.
+
+```sql
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='append'
+    )
+}}
+```
+
+### 2. `merge` (upsert)
+
+Matches on `unique_key`. Updates existing rows, inserts new ones.
+
+```sql
+{{
+    config(
+        materialized='incremental',
+        unique_key='order_id',
+        incremental_strategy='merge'
+    )
+}}
+
+SELECT
+    order_id,
+    customer_id,
+    status,           -- can change: placed → shipped → completed
+    amount,
+    updated_at
+FROM {{ ref('stg_orders') }}
+
+{% if is_incremental() %}
+WHERE updated_at > (SELECT max(updated_at) FROM {{ this }})
+{% endif %}
+```
+
+### 3. `delete+insert`
+
+Deletes matching rows by `unique_key`, then inserts. More reliable than merge for some adapters.
+
+```sql
+{{
+    config(
+        materialized='incremental',
+        unique_key='order_id',
+        incremental_strategy='delete+insert'
+    )
+}}
+```
+
+## Full Refresh
+
+```bash
+dbt run --full-refresh --select fct_events
+dbt run --full-refresh
+```
+
+Auto full refresh on schema change:
+```sql
+{{
+    config(
+        materialized='incremental',
+        unique_key='event_id',
+        on_schema_change='sync_all_columns'
+    )
+}}
+```
+
+## Handling Late-Arriving Data
+
+```sql
+{% if is_incremental() %}
+-- Reprocess last 3 days to catch late-arriving records
+WHERE event_date >= (SELECT max(event_date) - interval '3 days' FROM {{ this }})
+{% endif %}
+```
+
+## Partitioning with Incremental (BigQuery)
+
+```sql
+{{
+    config(
+        materialized='incremental',
+        partition_by={
+            'field': 'event_date',
+            'data_type': 'date',
+            'granularity': 'day'
+        },
+        incremental_strategy='insert_overwrite'
+    )
+}}
+
+SELECT
+    event_id,
+    cast(event_timestamp AS date) AS event_date,
+    customer_id,
+    event_type
+FROM {{ ref('stg_events') }}
+
+{% if is_incremental() %}
+WHERE event_date >= date_sub(current_date(), interval 3 day)
+{% endif %}
+```
+
+## Senior Tips
+
+- Always add `{% if is_incremental() %}` — without it, every run rebuilds the full table.
+- Use `merge` for mutable records (orders), `append` for immutable events (clicks, logins).
+- Keep a `loaded_at` column (`current_timestamp`) to debug which rows were processed when.
+- If you're not sure whether to use incremental, don't. Add it when rebuild time becomes a real problem.
+</script>
+
+<script id="data-ch10" type="text/plain">
+# 10 — Snapshots (SCD Type 2)
+
+## What Are Snapshots?
+
+Snapshots capture the historical state of a mutable table over time. They implement **Slowly Changing Dimensions Type 2 (SCD2)**.
+
+**The problem:** Your source `orders` table updates `status` in place. After `placed → shipped → completed`, you only see the current state.
+
+**The solution:** Snapshots add metadata columns:
+- `dbt_valid_from` — when this row became current
+- `dbt_valid_to` — when superseded (NULL = currently active)
+- `dbt_scd_id` — unique ID for each snapshot row
+
+## Creating a Snapshot
+
+```sql
+-- snapshots/orders_snapshot.sql
+
+{% snapshot orders_snapshot %}
+
+{{
+    config(
+        target_database='my_project',
+        target_schema='snapshots',
+        unique_key='order_id',
+
+        strategy='timestamp',
+        updated_at='updated_at'
+    )
+}}
+
+SELECT
+    order_id,
+    customer_id,
+    status,
+    amount,
+    updated_at
+FROM {{ ref('stg_orders') }}
+
+{% endsnapshot %}
+```
+
+## Snapshot Strategies
+
+### 1. Timestamp Strategy (preferred)
+
+```sql
+{{
+    config(
+        strategy='timestamp',
+        unique_key='order_id',
+        updated_at='updated_at'
+    )
+}}
+```
+
+Use when: source table has a reliable `updated_at` timestamp.
+
+### 2. Check Strategy (fallback)
+
+```sql
+{{
+    config(
+        strategy='check',
+        unique_key='order_id',
+        check_cols=['status', 'amount']
+    )
+}}
+```
+
+Use when: no `updated_at` column but you know which columns change.
+
+## Running Snapshots
+
+```bash
+dbt snapshot
+dbt snapshot --select orders_snapshot
+# Note: dbt run does NOT run snapshots — must run dbt snapshot explicitly
+```
+
+## What the Snapshot Table Looks Like
+
+| order_id | status    | dbt_valid_from      | dbt_valid_to        |
+|----------|-----------|---------------------|---------------------|
+| 1        | placed    | 2023-01-01 10:00:00 | 2023-01-02 14:30:00 |
+| 1        | shipped   | 2023-01-02 14:30:00 | 2023-01-05 09:00:00 |
+| 1        | completed | 2023-01-05 09:00:00 | NULL                |
+| 2        | placed    | 2023-01-01 11:00:00 | NULL                |
+
+## Querying Snapshot Data
+
+```sql
+-- Current state (same as source table)
+SELECT * FROM snapshots.orders_snapshot
+WHERE dbt_valid_to IS NULL;
+
+-- Historical state on a specific date
+SELECT *
+FROM snapshots.orders_snapshot
+WHERE order_id = 1
+  AND dbt_valid_from <= '2023-01-03'
+  AND (dbt_valid_to > '2023-01-03' OR dbt_valid_to IS NULL);
+
+-- Average time from placed to shipped
+SELECT
+    order_id,
+    datediff('day',
+        min(CASE WHEN status = 'placed'  THEN dbt_valid_from END),
+        min(CASE WHEN status = 'shipped' THEN dbt_valid_from END)
+    ) AS days_to_ship
+FROM snapshots.orders_snapshot
+GROUP BY order_id
+HAVING min(CASE WHEN status = 'shipped' THEN dbt_valid_from END) IS NOT NULL;
+```
+
+## Using Snapshots in Downstream Models
+
+```sql
+-- models/marts/fct_order_status_history.sql
+
+SELECT
+    order_id,
+    customer_id,
+    status,
+    amount,
+    dbt_valid_from  AS status_started_at,
+    dbt_valid_to    AS status_ended_at,
+    dbt_valid_to IS NULL AS is_current
+FROM {{ ref('orders_snapshot') }}
+ORDER BY order_id, dbt_valid_from
+```
+
+## Real SCD2 Use Case: Customer Address Changes
+
+```sql
+-- snapshots/customers_snapshot.sql
+
+{% snapshot customers_snapshot %}
+
+{{
+    config(
+        target_schema='snapshots',
+        unique_key='customer_id',
+        strategy='timestamp',
+        updated_at='updated_at'
+    )
+}}
+
+SELECT
+    customer_id,
+    email,
+    shipping_address,
+    city,
+    country,
+    updated_at
+FROM {{ ref('stg_customers') }}
+
+{% endsnapshot %}
+```
+
+Answer: "What address did customer 42 have when they placed order #789?"
+```sql
+SELECT s.shipping_address
+FROM {{ ref('fct_orders') }} o
+JOIN {{ ref('customers_snapshot') }} s
+    ON o.customer_id = s.customer_id
+    AND o.order_date BETWEEN s.dbt_valid_from AND coalesce(s.dbt_valid_to, current_timestamp)
+WHERE o.order_id = 789
+```
+
+## Senior Tips
+
+- Use timestamp strategy whenever possible — faster and more reliable than `check_cols`.
+- Run snapshots on a schedule. The more frequently you snapshot, the finer your historical granularity.
+- Snapshots append rows — they never delete. Plan for storage growth.
+- Don't snapshot everything — only tables where history matters.
+- In production: `dbt snapshot && dbt run && dbt test`.
+</script>
+
+<script id="data-ch11" type="text/plain">
+# 11 — Analyses & Exposures
+
+## Analyses
+
+### What Are Analyses?
+
+Analyses are `.sql` files that dbt compiles (resolving `ref()` and `source()`) but **does not materialize**. Useful for:
+- Ad-hoc queries you want version-controlled
+- Exploratory analysis using the `ref()` pattern
+- One-time data audits
+
+### Creating Analyses
+
+```sql
+-- analyses/monthly_revenue_by_customer_segment.sql
+
+WITH customer_tiers AS (
+    SELECT
+        customer_id,
+        CASE
+            WHEN lifetime_value >= 500 THEN 'high'
+            WHEN lifetime_value >= 100 THEN 'medium'
+            ELSE 'low'
+        END AS value_tier
+    FROM {{ ref('dim_customers') }}
+),
+
+monthly_orders AS (
+    SELECT
+        date_trunc('month', order_date)     AS order_month,
+        customer_id,
+        sum(order_amount)                   AS monthly_spend
+    FROM {{ ref('fct_orders') }}
+    WHERE order_status = 'completed'
+    GROUP BY 1, 2
+)
+
+SELECT
+    o.order_month,
+    t.value_tier,
+    count(DISTINCT o.customer_id)   AS customer_count,
+    sum(o.monthly_spend)            AS total_revenue,
+    avg(o.monthly_spend)            AS avg_spend_per_customer
+FROM monthly_orders o
+JOIN customer_tiers t USING (customer_id)
+GROUP BY 1, 2
+ORDER BY 1, 2
+```
+
+```sql
+-- analyses/customer_cohort_retention.sql
+
+WITH first_orders AS (
+    SELECT
+        customer_id,
+        date_trunc('month', min(order_date)) AS cohort_month
+    FROM {{ ref('fct_orders') }}
+    GROUP BY customer_id
+),
+
+monthly_activity AS (
+    SELECT
+        customer_id,
+        date_trunc('month', order_date) AS activity_month
+    FROM {{ ref('fct_orders') }}
+    GROUP BY 1, 2
+)
+
+SELECT
+    f.cohort_month,
+    m.activity_month,
+    datediff('month', f.cohort_month, m.activity_month) AS months_since_first_order,
+    count(DISTINCT f.customer_id) AS cohort_size,
+    count(DISTINCT m.customer_id) AS active_customers,
+    round(100.0 * count(DISTINCT m.customer_id) / count(DISTINCT f.customer_id), 2) AS retention_rate
+FROM first_orders f
+LEFT JOIN monthly_activity m USING (customer_id)
+GROUP BY 1, 2, 3
+ORDER BY 1, 3
+```
+
+### Compiling Analyses
+
+```bash
+dbt compile
+cat target/compiled/my_project/analyses/monthly_revenue_by_customer_segment.sql
+duckdb data/dev.duckdb < target/compiled/my_project/analyses/monthly_revenue_by_customer_segment.sql
+```
+
+### When to Use Analyses vs Models
+
+| Use a Model when... | Use an Analysis when... |
+|---------------------|------------------------|
+| Output is reused by other models or dashboards | Output is one-off or exploratory |
+| Query runs on every dbt run | Query runs manually, on demand |
+| Result should be stored in the warehouse | Result is just read and discarded |
+| You want dbt to test and document it | You just want version-controlled SQL |
+
+---
+
+## Exposures
+
+### What Are Exposures?
+
+Exposures document downstream consumers of your dbt models — dashboards, reports, ML models, APIs. They appear in the lineage graph, showing what breaks if you change an upstream model.
+
+### Defining Exposures
+
+```yaml
+# models/exposures.yml
+version: 2
+
+exposures:
+  - name: revenue_executive_dashboard
+    type: dashboard
+    maturity: high
+    url: https://metabase.company.com/dashboard/1
+    description: >
+      Executive revenue dashboard shown in weekly leadership reviews.
+      Refreshed daily at 7am UTC.
+    depends_on:
+      - ref('fct_orders')
+      - ref('dim_customers')
+    owner:
+      name: "Analytics Team"
+      email: "analytics@company.com"
+
+  - name: customer_churn_model
+    type: ml
+    maturity: low
+    description: "Logistic regression model predicting 30-day churn probability."
+    depends_on:
+      - ref('dim_customers')
+    owner:
+      name: "Data Science Team"
+      email: "ml@company.com"
+```
+
+### Exposure Types
+
+| Type | Use for |
+|------|---------|
+| `dashboard` | BI dashboards (Looker, Tableau, Metabase) |
+| `notebook` | Jupyter/Databricks notebooks |
+| `analysis` | Ad-hoc analyses, spreadsheets |
+| `ml` | Machine learning models |
+| `application` | Applications consuming data via API |
+
+### Selecting by Exposure
+
+```bash
+# Run all models needed by a specific dashboard
+dbt run --select +exposure:revenue_executive_dashboard
+
+# Test all models needed by the Churn Model
+dbt test --select +exposure:customer_churn_model
+```
+
+## Senior Tips
+
+- Write analyses for every recurring ad-hoc query — version-controlled SQL beats Slack messages.
+- Use exposures before an incident happens — know which dashboards break when a model fails.
+- The `url` field in exposures is critical — link directly to the dashboard.
+- `dbt run --select +exposure:X` is powerful for selective CI runs.
+</script>
+
+<script id="data-ch12" type="text/plain">
+# 12 — Hooks & Operations
+
+## What Are Hooks?
+
+Hooks are SQL statements dbt runs before or after specific events.
+
+| Hook | When it runs |
+|------|-------------|
+| `pre-hook` | Before each model runs |
+| `post-hook` | After each model runs |
+| `on-run-start` | Once at the start of `dbt run` |
+| `on-run-end` | Once at the end of `dbt run` |
+
+## on-run-start / on-run-end
+
+```yaml
+# dbt_project.yml
+
+on-run-start:
+  - "SET timezone = 'UTC'"
+  - "CREATE SCHEMA IF NOT EXISTS audit"
+  - >
+    INSERT INTO audit.run_log (run_id, started_at, run_by)
+    VALUES (
+        '{{ invocation_id }}',
+        current_timestamp,
+        '{{ env_var("DBT_CLOUD_RUN_REASON", "local") }}'
+    )
+
+on-run-end:
+  - >
+    INSERT INTO audit.run_log (run_id, finished_at)
+    VALUES ('{{ invocation_id }}', current_timestamp)
+```
+
+## pre-hook and post-hook
+
+### Model-level
+
+```sql
+{{
+    config(
+        materialized='table',
+        pre_hook=[
+            "DROP TABLE IF EXISTS marts.fct_orders_backup",
+            "CREATE TABLE IF NOT EXISTS marts.fct_orders_backup AS SELECT * FROM marts.fct_orders"
+        ],
+        post_hook=[
+            "GRANT SELECT ON {{ this }} TO ROLE reporter",
+            "ANALYZE {{ this }}"
+        ]
+    )
+}}
+
+SELECT ...
+```
+
+### Project-level (applies to all models in a folder)
+
+```yaml
+# dbt_project.yml
+
+models:
+  my_project:
+    marts:
+      +post_hook:
+        - "GRANT SELECT ON {{ this }} TO ROLE bi_reader"
+    staging:
+      +post_hook:
+        - "COMMENT ON TABLE {{ this }} IS 'Updated: {{ run_started_at }}'"
+```
+
+## Common Hook Use Cases
+
+### 1. Grant permissions after model build
+
+```yaml
+models:
+  my_project:
+    marts:
+      +post_hook: "GRANT SELECT ON {{ this }} TO ROLE looker_service"
+```
+
+### 2. Backup before rebuild
+
+```sql
+{{
+    config(
+        pre_hook="CREATE TABLE IF NOT EXISTS {{ this }}_backup AS SELECT * FROM {{ this }}"
+    )
+}}
+```
+
+### 3. Create indexes (Postgres/Redshift)
+
+```sql
+{{
+    config(
+        post_hook=[
+            "CREATE INDEX IF NOT EXISTS {{ this.name }}_customer_idx ON {{ this }} (customer_id)",
+            "CREATE INDEX IF NOT EXISTS {{ this.name }}_date_idx ON {{ this }} (order_date)"
+        ]
+    )
+}}
+```
+
+## Operations
+
+Operations are one-off SQL scripts run with `dbt run-operation`.
+
+### Creating an Operation
+
+```sql
+-- macros/create_audit_table.sql
+
+{% macro create_audit_table() %}
+    CREATE TABLE IF NOT EXISTS audit.dbt_runs (
+        invocation_id   VARCHAR NOT NULL,
+        model_name      VARCHAR NOT NULL,
+        started_at      TIMESTAMP NOT NULL,
+        completed_at    TIMESTAMP,
+        status          VARCHAR,
+        rows_affected   BIGINT
+    );
+    {{ log("audit.dbt_runs table created", info=True) }}
+{% endmacro %}
+```
+
+```bash
+dbt run-operation create_audit_table
+```
+
+### Drop Old Relations
+
+```sql
+{% macro drop_old_relations(schema, prefix) %}
+    {% set query %}
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = '{{ schema }}'
+          AND table_name LIKE '{{ prefix }}%'
+    {% endset %}
+    {% set results = run_query(query) %}
+    {% if execute %}
+        {% for row in results %}
+            {% set drop_sql = "DROP TABLE IF EXISTS " ~ schema ~ "." ~ row[0] %}
+            {{ log("Dropping: " ~ row[0], info=True) }}
+            {% do run_query(drop_sql) %}
+        {% endfor %}
+    {% endif %}
+{% endmacro %}
+```
+
+```bash
+dbt run-operation drop_old_relations --args '{"schema": "staging_old", "prefix": "stg_"}'
+```
+
+## Hooks vs Operations: When to Use Each
+
+| Situation | Use |
+|-----------|-----|
+| Grant permissions after every table build | `post-hook` in dbt_project.yml |
+| Backup a critical table before rebuild | `pre-hook` in model config |
+| Log the start of a pipeline run | `on-run-start` |
+| One-time schema setup | `run-operation` |
+| Drop deprecated tables | `run-operation` |
+| Refresh a materialized view | `post-hook` |
+
+## Senior Tips
+
+- Keep hooks simple — 1-2 SQL statements. Complex logic belongs in models or macros.
+- Use `{{ invocation_id }}` in audit logs to correlate runs.
+- Test hooks in `dev` before applying to `prod`.
+- `run-operation` is perfect for DBA-style tasks: schema setup, index creation, permission grants.
+</script>
+
+<script id="data-ch13" type="text/plain">
+# 13 — Packages
+
+## What Are dbt Packages?
+
+dbt packages are reusable collections of models, macros, and tests published by the community.
+
+Package registry: **hub.getdbt.com**
+
+## Installing Packages
+
+```yaml
+# packages.yml
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.0
+
+  - package: calogica/dbt_expectations
+    version: 0.10.4
+
+  - package: dbt-labs/dbt_date
+    version: 0.10.1
+
+  - package: dbt-labs/codegen
+    version: 0.12.1
+```
+
+```bash
+dbt deps                # install
+dbt deps --upgrade      # upgrade
+```
+
+Packages install to `dbt_packages/` (add to `.gitignore`).
+
+## dbt-utils — The Most Important Package
+
+### Surrogate Keys
+
+```sql
+SELECT
+    {{ dbt_utils.generate_surrogate_key(['order_id', 'payment_id']) }} AS payment_key,
+    order_id,
+    payment_id,
+    amount
+FROM {{ ref('stg_payments') }}
+```
+
+### Date Spine (fill time series gaps)
+
+```sql
+WITH date_spine AS (
+    {{ dbt_utils.date_spine(
+        datepart="day",
+        start_date="cast('2023-01-01' as date)",
+        end_date="cast('2023-12-31' as date)"
+    ) }}
+),
+
+daily_orders AS (
+    SELECT order_date, count(*) AS order_count, sum(order_amount) AS revenue
+    FROM {{ ref('fct_orders') }}
+    GROUP BY order_date
+)
+
+SELECT
+    d.date_day,
+    coalesce(o.order_count, 0) AS order_count,
+    coalesce(o.revenue, 0.0)   AS revenue
+FROM date_spine d
+LEFT JOIN daily_orders o ON d.date_day = o.order_date
+ORDER BY d.date_day
+```
+
+### Useful Test Macros from dbt-utils
+
+```yaml
+models:
+  - name: fct_orders
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('stg_orders')
+      - dbt_utils.expression_is_true:
+          expression: "order_amount >= 0"
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - customer_id
+            - order_date
+
+    columns:
+      - name: order_amount
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 10000
+          - dbt_utils.not_null_proportion:
+              at_least: 0.95
+
+      - name: customer_id
+        tests:
+          - dbt_utils.relationships_where:
+              to: ref('dim_customers')
+              field: customer_id
+              from_condition: "order_status != 'test'"
+```
+
+## dbt-expectations — Data Quality Tests
+
+```yaml
+columns:
+  - name: email
+    tests:
+      - dbt_expectations.expect_column_values_to_match_regex:
+          regex: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+
+  - name: order_amount
+    tests:
+      - dbt_expectations.expect_column_values_to_be_between:
+          min_value: 0.01
+          max_value: 99999.99
+          strictly: true
+      - dbt_expectations.expect_column_mean_to_be_between:
+          min_value: 50
+          max_value: 500
+
+models:
+  - name: fct_orders
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 1000000
+      - dbt_expectations.expect_table_row_count_to_equal_other_table:
+          compare_model: ref('stg_orders')
+```
+
+## dbt-date — Date Utilities
+
+```sql
+SELECT
+    {{ dbt_date.week_start('order_date') }}     AS week_start,
+    {{ dbt_date.month_name('order_date') }}     AS month_name,
+    {{ dbt_date.day_of_week('order_date') }}    AS day_of_week,
+    {{ dbt_date.is_weekend('order_date') }}     AS is_weekend
+FROM {{ ref('fct_orders') }}
+```
+
+## Codegen — Auto-generate YAML
+
+```bash
+# Auto-generate schema.yml from a model
+dbt run-operation codegen.generate_model_yaml --args '{"model_names": ["fct_orders"]}'
+
+# Generate source YAML from database tables
+dbt run-operation codegen.generate_source --args '{"schema_name": "raw_data"}'
+
+# Generate base models from source tables
+dbt run-operation codegen.generate_base_model --args '{"source_name": "raw", "table_name": "customers"}'
+```
+
+## Senior Tips
+
+- Always pin package versions (`version: 1.3.0`, not `">=1.0.0"`).
+- Add `dbt_packages/` to `.gitignore`.
+- `dbt-utils` is mandatory — install it on every project.
+- Use `codegen` for initial scaffolding only — then add proper descriptions.
+- Check `dbt_expectations` before writing custom singular tests.
+- Run `dbt deps` in CI before `dbt run`.
+</script>
+
+<script id="data-ch14" type="text/plain">
+# 14 — Best Practices (Senior dbt Patterns)
+
+## Project Structure
+
+### Recommended Folder Layout
+
+```
+my_project/
+├── analyses/
+├── macros/
+│   ├── tests/              # custom generic tests
+│   └── utils/              # utility macros
+├── models/
+│   ├── staging/
+│   │   ├── crm/
+│   │   │   ├── _crm__sources.yml
+│   │   │   ├── _crm__models.yml
+│   │   │   ├── stg_crm__customers.sql
+│   │   │   └── stg_crm__opportunities.sql
+│   │   └── ecommerce/
+│   │       ├── _ecommerce__sources.yml
+│   │       ├── stg_ecommerce__orders.sql
+│   │       └── stg_ecommerce__payments.sql
+│   ├── intermediate/
+│   │   └── int_orders_with_payments.sql
+│   └── marts/
+│       ├── finance/
+│       │   ├── dim_customers.sql
+│       │   └── fct_orders.sql
+│       └── marketing/
+│           └── fct_campaigns.sql
+├── seeds/
+├── snapshots/
+├── tests/
+├── packages.yml
+├── dbt_project.yml
+└── profiles.yml
+```
+
+## Naming Conventions
+
+| Resource | Convention | Example |
+|----------|-----------|---------|
+| Staging models | `stg_<source>__<entity>` | `stg_crm__customers` |
+| Intermediate models | `int_<entity>_<verb>` | `int_orders_enriched` |
+| Fact tables | `fct_<event/process>` | `fct_orders`, `fct_page_views` |
+| Dimension tables | `dim_<entity>` | `dim_customers`, `dim_products` |
+| Snapshots | `<entity>_snapshot` | `orders_snapshot` |
+| Primary keys | `<entity>_id` | `customer_id`, `order_id` |
+| Boolean columns | `is_<condition>` | `is_paid`, `is_active` |
+| Timestamps | `<event>_at` | `created_at`, `shipped_at` |
+| Dates | `<event>_date` | `order_date`, `birth_date` |
+
+## Model Design Rules
+
+### 1. One staging model per source table
+
+```sql
+-- WRONG: stg_orders_with_customers.sql
+SELECT o.*, c.email FROM raw_orders o JOIN raw_customers c ON ...
+
+-- RIGHT: separate stg_orders.sql and stg_customers.sql
+```
+
+### 2. Always use ref() and source()
+
+```sql
+-- WRONG
+SELECT * FROM dev_db.staging.stg_customers
+
+-- RIGHT
+SELECT * FROM {{ ref('stg_customers') }}
+```
+
+### 3. CTE pattern — final SELECT should be obvious
+
+```sql
+WITH source_a AS (SELECT * FROM {{ ref('stg_a') }}),
+     source_b AS (SELECT * FROM {{ ref('stg_b') }}),
+
+     transformed AS (
+         SELECT a.id, a.name, b.amount
+         FROM source_a a JOIN source_b b USING (id)
+     ),
+
+     final AS (
+         SELECT * FROM transformed WHERE amount > 0
+     )
+
+SELECT * FROM final
+```
+
+### 4. Ephemeral models for shared CTEs
+
+```sql
+-- models/intermediate/int_orders_enriched.sql
+{{
+    config(materialized='ephemeral')
+}}
+
+SELECT
+    o.order_id,
+    o.customer_id,
+    o.amount,
+    c.email,
+    c.full_name
+FROM {{ ref('stg_orders') }} o
+JOIN {{ ref('stg_customers') }} c USING (customer_id)
+```
+
+## Testing Standards
+
+### Minimum test coverage (non-negotiable)
+
+```yaml
+- name: order_id
+  tests: [unique, not_null]
+- name: customer_id
+  tests: [not_null]
+- name: order_status
+  tests:
+    - accepted_values:
+        values: [completed, placed, shipped, returned]
+```
+
+```bash
+dbt build                            # run + test together
+dbt build --select state:modified+   # only what changed + downstream
+```
+
+## Environment Management
+
+### Never hardcode environment-specific values
+
+```sql
+-- WRONG
+WHERE created_at > '2023-01-01'
+
+-- RIGHT
+WHERE created_at > '{{ var("start_date", "2020-01-01") }}'
+```
+
+```bash
+dbt run --vars '{"start_date": "2023-06-01"}'
+```
+
+### Limit data in dev
+
+```sql
+{% if target.name == 'dev' %}
+    WHERE order_date >= current_date - interval '90 days'
+{% endif %}
+```
+
+## CI/CD Pipeline
+
+```yaml
+# .github/workflows/dbt_ci.yml
+name: dbt CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          pip install dbt-duckdb
+          dbt deps
+      - name: dbt build
+        run: dbt build --select state:modified+ --defer --state ./prod-artifacts/
+        env:
+          DBT_PROFILES_DIR: .
+```
+
+## Debugging Workflow
+
+```bash
+# 1. Compile and read the SQL
+dbt compile --select fct_orders
+cat target/compiled/my_project/models/marts/fct_orders.sql
+
+# 2. Run with debug output
+dbt run --select fct_orders --debug 2>&1 | head -100
+
+# 3. Store failing test rows
+dbt test --store-failures --select fct_orders
+
+# 4. Check what dbt sees
+dbt ls --select fct_orders+       # downstream
+dbt ls --select +fct_orders       # upstream
+
+# 5. Quick interactive query
+duckdb data/dev.duckdb "SELECT count(*), max(order_date) FROM marts.fct_orders"
+```
+
+## Performance Optimization
+
+```bash
+# Optimal production run order
+dbt source freshness               # bail if data is stale
+dbt snapshot                       # capture SCD2 first
+dbt seed --full-refresh            # only if seeds changed
+dbt build --exclude tag:slow
+dbt build --select tag:slow
+```
+
+## Common Anti-Patterns to Avoid
+
+| Anti-pattern | Problem | Better approach |
+|--------------|---------|----------------|
+| `SELECT *` in marts | Schema changes break downstream silently | Explicit column list |
+| Joins in staging | Coupling sources prematurely | One source per staging model |
+| Business logic in staging | Wrong layer, hard to test | Move to marts |
+| Hardcoded schema names | Breaks in different environments | `ref()`, `source()` |
+| No tests on primary keys | Silent duplicates corrupt aggregations | Always `unique` + `not_null` |
+| Giant models | Hard to debug | Split into smaller CTEs |
+| Incremental without `is_incremental()` | Every run rebuilds the full table | Always add the block |
+| No freshness checks | Stale data served as current | Add `freshness` to every source |
+</script>
+
+<!-- ═══════════════ JAVASCRIPT ═══════════════ -->
+<script>
+const chapters = [
+  { id: 'overview', label: 'Overview & Quick Start', num: null },
+  { id: 'ch01', label: 'Getting Started', num: '01' },
+  { id: 'ch02', label: 'Seeds', num: '02' },
+  { id: 'ch03', label: 'Staging Layer', num: '03' },
+  { id: 'ch04', label: 'Marts Layer', num: '04' },
+  { id: 'ch05', label: 'Testing', num: '05' },
+  { id: 'ch06', label: 'Documentation', num: '06' },
+  { id: 'ch07', label: 'Sources', num: '07' },
+  { id: 'ch08', label: 'Macros & Jinja', num: '08' },
+  { id: 'ch09', label: 'Incremental Models', num: '09' },
+  { id: 'ch10', label: 'Snapshots (SCD2)', num: '10' },
+  { id: 'ch11', label: 'Analyses & Exposures', num: '11' },
+  { id: 'ch12', label: 'Hooks & Operations', num: '12' },
+  { id: 'ch13', label: 'Packages', num: '13' },
+  { id: 'ch14', label: 'Best Practices', num: '14' },
+];
+
+let current = 'overview';
+
+// Configure marked
+marked.setOptions({
+  gfm: true,
+  breaks: false,
+});
+
+// Custom renderer for syntax highlighting and code lang badges
+const renderer = new marked.Renderer();
+renderer.code = function(code, lang) {
+  const validLang = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
+  const highlighted = validLang !== 'plaintext'
+    ? hljs.highlight(code, { language: validLang, ignoreIllegals: true }).value
+    : hljs.highlightAuto(code).value;
+  const langLabel = lang || '';
+  return `<pre data-lang="${langLabel}"><code class="hljs language-${validLang}">${highlighted}</code></pre>`;
+};
+
+marked.use({ renderer });
+
+function getContent(id) {
+  const el = document.getElementById('data-' + id);
+  return el ? el.textContent : '';
+}
+
+function showChapter(id) {
+  current = id;
+
+  // Update nav
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const idx = chapters.findIndex(c => c.id === id);
+  document.querySelectorAll('.nav-item')[idx]?.classList.add('active');
+
+  // Update breadcrumb
+  const ch = chapters[idx];
+  document.getElementById('breadcrumbText').textContent = ch.label;
+
+  // Render content
+  const md = getContent(id);
+  document.getElementById('chapterContent').innerHTML = marked.parse(md);
+
+  // Build nav buttons
+  const navEl = document.getElementById('chapterNavButtons');
+  const prev = chapters[idx - 1];
+  const next = chapters[idx + 1];
+
+  navEl.innerHTML = `
+    ${prev ? `<div class="chapter-nav-btn" onclick="showChapter('${prev.id}')">
+      <div class="nav-btn-label">← Previous</div>
+      <div class="nav-btn-title">${prev.num ? prev.num + ' — ' : ''}${prev.label}</div>
+    </div>` : '<div></div>'}
+    ${next ? `<div class="chapter-nav-btn next" onclick="showChapter('${next.id}')">
+      <div class="nav-btn-label">Next →</div>
+      <div class="nav-btn-title">${next.num ? next.num + ' — ' : ''}${next.label}</div>
+    </div>` : ''}
+  `;
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function filterNav(query) {
+  const q = query.toLowerCase().trim();
+  const items = document.querySelectorAll('.nav-item');
+  items.forEach((el, i) => {
+    const label = el.getAttribute('data-label') || '';
+    el.style.display = (!q || label.toLowerCase().includes(q)) ? '' : 'none';
+  });
+  // Show/hide section labels
+  document.querySelectorAll('.nav-section-label').forEach(label => {
+    label.style.display = q ? 'none' : '';
+  });
+}
+
+// Initial render
+showChapter('overview');
+</script>
+
+</body>
+</html>

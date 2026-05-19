@@ -1,0 +1,11 @@
+id,first_name,last_name,email,created_at
+1,Alice,Smith,alice@example.com,2023-01-05
+2,Bob,Jones,bob@example.com,2023-01-10
+3,Carol,White,carol@example.com,2023-01-15
+4,David,Brown,david@example.com,2023-01-20
+5,Eva,Davis,eva@example.com,2023-02-01
+6,Frank,Miller,frank@example.com,2023-02-05
+7,Grace,Wilson,grace@example.com,2023-02-10
+8,Hank,Moore,hank@example.com,2023-02-15
+9,Ivy,Taylor,ivy@example.com,2023-03-01
+10,Jack,Anderson,jack@example.com,2023-03-05

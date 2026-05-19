@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Cleaned customer records.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: email
+        tests: [not_null]
+      - name: created_at
+        tests: [not_null]
+
+  - name: stg_orders
+    description: Cleaned order records with cast types.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [completed, placed, shipped, returned]
+
+  - name: stg_payments
+    description: Cleaned payment records with cast types.
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: payment_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [success, pending, fail]
